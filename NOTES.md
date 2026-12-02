@@ -37,10 +37,20 @@ Running log of decisions and assumptions, one section per block.
 - 6 checks fail the run if broken: fact rows and revenue match the parquet, keys are unique in both dims, and no fact row is missing from either dim.
 - `retail.duckdb` is 8 MB and the parquet is 4.2 MB. Whether to commit them is still the deploy block's decision.
 
+## Block 3: KPI views → `metrics_definitions.sql` + `metrics_documentation.md`
+- 6 views: the helper `customer_monthly` (the one place the "active" rule lives) plus one view per KPI. `pipeline.py` runs the SQL file after building the tables, so the views rebuild on every run.
+- Views don't use `ORDER BY`; whoever reads them (the dashboard) sorts.
+- Retention joins M−1 → M by calendar (`+ INTERVAL 1 MONTH`), not `LAG()`, so skipping a month breaks retention.
+- AOV keeps the 186 product-less invoices as orders, so it shares KPI 1's numerator. Overall AOV = sum(net) / sum(orders) works because no invoice spans two months.
+- `is_partial_month` = the last month in the extract. Dec 2010 ends Dec 23 but is complete, so a "last invoice before month end" rule would be wrong.
+- 4 new checks (10 in total): three revenue views add back up to `fact_sales` within £1 (actual drift is under 1p), and `dim_customer.first_purchase_month` agrees with `customer_monthly`.
+- `net_quantity` is cast to BIGINT. DuckDB's `sum()` returns HUGEINT, which pandas reads as float.
+- Headline values: net £9.74M, overall AOV £487.85, retention 30.8–45.5% in full months (Dec 2011 partial: 22.2%), revenue per customer mean £1,894 / median £644.
+
 ## My own checks (done by hand in scratch.py, not by Claude)
 - Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
 - Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.
 - Found the Description mixed-type error myself when saving to parquet.
 - Looked at extreme quantities myself and found the cancelled bulk orders that led to the "active = net > 0" rule.
 - Verified 85123A/85123a = same product before approving uppercasing. Same code also has junk descriptions ("?", "wrongly marked carton"), which supports using the most frequent description.
-- Hand-computed Feb 2011 retention in pandas: 35.05%. [PENDING: compare with kpi_monthly_retention after Block 3]
+- Hand-computed Feb 2011 retention in pandas: 35.05% (258 of 736). Matches kpi_monthly_retention exactly.

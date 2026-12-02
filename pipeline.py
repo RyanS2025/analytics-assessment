@@ -2,6 +2,7 @@
 
 1. Clean with pandas -> data/processed/sales_clean.parquet
 2. Build fact_sales, dim_product, dim_customer in retail.duckdb from that parquet
+3. Create the KPI views from metrics_definitions.sql
 
 Every rule prints how many rows (and how much revenue) it touches, and the
 script fails if rows, revenue, or table keys don't check out.
@@ -17,6 +18,7 @@ ROOT = Path(__file__).parent
 RAW_PATH = ROOT / "data/raw/Online Retail.xlsx"
 CLEAN_PATH = ROOT / "data/processed/sales_clean.parquet"
 DB_PATH = ROOT / "retail.duckdb"
+METRICS_SQL_PATH = ROOT / "metrics_definitions.sql"
 
 # Real product codes: 5 digits + optional letters (e.g. 85123A), or DCGS* (web/eBay items).
 # Everything else (POST, DOT, M, D, BANK CHARGES, gift vouchers, ...) is non-product.
@@ -203,20 +205,42 @@ WAREHOUSE_CHECKS = {
         """SELECT count(*) FROM fact_sales f
            LEFT JOIN dim_customer c ON c.customer_id = f.customer_id
            WHERE f.customer_id IS NOT NULL AND c.customer_id IS NULL""",
+    # KPI views round each row to pennies, so their sum can drift from the exact
+    # total by a few pence. These return 1 if the gap is more than £1.
+    "kpi_monthly_revenue doesn't add up to fact_sales":
+        """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_monthly_revenue)
+                         - (SELECT sum(line_revenue) FROM fact_sales)) > 1 AS INTEGER)""",
+    "kpi_customer_revenue doesn't add up to known-customer revenue":
+        """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_customer_revenue)
+                         - (SELECT sum(line_revenue) FROM fact_sales WHERE customer_id IS NOT NULL)) > 1 AS INTEGER)""",
+    "kpi_top_products doesn't add up to product revenue":
+        """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_top_products)
+                         - (SELECT sum(line_revenue) FROM fact_sales WHERE is_product)) > 1 AS INTEGER)""",
+    # The "active" rule is written twice (dim_customer SQL above, customer_monthly view).
+    # This catches the two drifting apart.
+    "dim_customer.first_purchase_month disagrees with customer_monthly":
+        """SELECT count(*) FROM dim_customer c
+           LEFT JOIN (SELECT customer_id, min(invoice_month) AS first_active
+                      FROM customer_monthly WHERE is_active GROUP BY customer_id) a
+             ON a.customer_id = c.customer_id
+           WHERE c.first_purchase_month IS DISTINCT FROM a.first_active""",
 }
 
 
 def build_warehouse(parquet_path, db_path):
-    """Rebuild the three warehouse tables from the clean parquet, then run checks."""
+    """Rebuild the warehouse tables and KPI views from the clean parquet, then run checks."""
     with duckdb.connect(str(db_path)) as con:
         # Temp staging table: lives only for this connection, not saved in the file.
         con.execute(f"CREATE TEMP TABLE stg AS SELECT * FROM read_parquet('{parquet_path}')")
         con.execute(FACT_SALES_SQL)
         con.execute(DIM_PRODUCT_SQL)
         con.execute(DIM_CUSTOMER_SQL)
+        con.execute(METRICS_SQL_PATH.read_text())  # all KPI views (several statements)
 
         for table in ["fact_sales", "dim_product", "dim_customer"]:
             print(f"[table] {table}: {con.execute(f'SELECT count(*) FROM {table}').fetchone()[0]:,} rows")
+        views = con.execute("SELECT view_name FROM duckdb_views() WHERE NOT internal ORDER BY 1").fetchall()
+        print(f"[views] {', '.join(v[0] for v in views)}")
         no_first = con.execute("SELECT count(*) FROM dim_customer WHERE first_purchase_month IS NULL").fetchone()[0]
         print(f"[note] customers with no month of net revenue > 0: {no_first}")
 

@@ -94,7 +94,7 @@
 - **Decision:** count invoices with no products (manual "M", postage-only) as orders?
 - **Options considered:** product invoices only / all non-cancelled invoices
 - **Choice:** all non-cancelled invoices
-- **Why:** keeps AOV × orders = monthly net revenue, so KPIs check against each other. Affects 186 invoices, ~1% of orders and revenue.
+- **Why:** AOV = monthly net revenue ÷ orders exactly, so it uses the same revenue as KPI 1 and the KPIs check against each other. Affects 186 invoices, ~1% of orders and revenue.
 
 ## 17. Revenue per customer
 - **Decision:** which summary to show

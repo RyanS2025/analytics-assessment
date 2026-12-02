@@ -15,6 +15,10 @@ and what I verified, changed, or caught myself.
 - **Claude:** found StockCodes differing only by case, proposed uppercasing
 - **Me:** verified 85123A/85123a are the same product before approving; also found junk descriptions ("?", "wrongly marked carton") under the same code
 
+## Block 3: KPI views
+- **Claude:** wrote the 6 views, metrics docs, and 4 new checks
+- **Me:** independently recomputed Feb 2011 retention in pandas (258/736 = 35.05%); matched the view exactly
+
 ## Docs
 - **Claude:** drafted decisions.md
 - **Me:** caught 3 wrong numbers (wrong month, rows% vs revenue%, rule-order count) by checking against pipeline output; fixed using logged counts

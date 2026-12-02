@@ -9,3 +9,5 @@ Timebox: 3–4 hours.
 | 2026-12-01 22:37 | Block 1 done: pipeline.py cleans + reconciles |
 | 2026-12-01 22:39 | Block 2: profile dims + plan |
 | 2026-12-01 22:46 | Block 2 done: DuckDB fact + 2 dims, 6 checks pass |
+| 2026-12-01 22:46 | Block 3: draft KPIs + plan |
+| 2026-12-01 22:54 | Block 3 done: 5 KPI views + docs, 10 checks pass |
