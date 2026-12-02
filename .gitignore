@@ -1,0 +1,10 @@
+# Raw data (large, re-downloadable)
+data/raw/
+
+# Python
+.venv/
+__pycache__/
+
+# Local clutter / tool state
+.DS_Store
+.remember/
