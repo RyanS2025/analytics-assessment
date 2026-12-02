@@ -36,3 +36,11 @@ Running log of decisions and assumptions, one section per block.
 - `first_purchase_month` = first month with net revenue > 0, which is the same rule as "active". **44 customers have NULL** (e.g. 12346, whose only order was cancelled). They stay in the table so their fact rows still join.
 - 6 checks fail the run if broken: fact rows and revenue match the parquet, keys are unique in both dims, and no fact row is missing from either dim.
 - `retail.duckdb` is 8 MB and the parquet is 4.2 MB. Whether to commit them is still the deploy block's decision.
+
+## My own checks (done by hand in scratch.py, not by Claude)
+- Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
+- Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.
+- Found the Description mixed-type error myself when saving to parquet.
+- Looked at extreme quantities myself and found the cancelled bulk orders that led to the "active = net > 0" rule.
+- Verified 85123A/85123a = same product before approving uppercasing. Same code also has junk descriptions ("?", "wrongly marked carton"), which supports using the most frequent description.
+- Hand-computed Feb 2011 retention in pandas: 35.05%. [PENDING: compare with kpi_monthly_retention after Block 3]
