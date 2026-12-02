@@ -21,7 +21,7 @@ and what I verified, changed, or caught myself.
 
 ## Block 4: Dashboard
 - **Claude:** built finer views, dashboard.py, ran AppTest scenarios, polished layout
-- **Me:** asked up front which KPIs respond to which filter (no silent global numbers); flagged the Python 3.14 deploy risk before building; tested the dashboard in the browser (France and date-range filters) and found truncated tiles, cut-off chart labels, blank table rows, and a wrong figure in the insight (£250k vs table's £263k)
+- **Me:** asked up front which KPIs respond to which filter (no silent global numbers); made Claude verify Python 3.14 / duckdb support before building; tested the dashboard in the browser (France and date-range filters) and found truncated tiles, cut-off chart labels, blank table rows, and a wrong figure in the insight (£250k vs table's £263k)
 - Claude flagged that £13k of EIRE's £263k has no CustomerID; I worded the insight "almost all from just 3 customers" so it matches both the country table and the per-customer tile
 
 ## Docs
