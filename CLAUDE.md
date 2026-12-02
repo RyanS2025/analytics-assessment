@@ -27,7 +27,8 @@
 ## Known data issues (each needs an explicit, documented rule)
 - InvoiceNo starting with "C" = cancellation (negative Quantity). Revenue = NET (sales minus cancellations).
 - ~25% rows missing CustomerID: keep for revenue; exclude from retention and per-customer metrics.
-- Non-product StockCodes (POST, DOT, M, D, BANK CHARGES, AMAZONFEE, CRUK, S, etc.) and "A" adjustment invoices: flag as non-product; exclude from Top Products.
+- Non-product StockCodes (POST, DOT, M, D, BANK CHARGES, AMAZONFEE, CRUK, S, etc.): flag as non-product; exclude from Top Products. DCGS* codes are real products (web/eBay items).
+- "A" invoices (3 bad-debt adjustment rows): drop all 3. They aren't sales, and the price rule would otherwise drop only the two negative ones, leaving +£11,062 in revenue.
 - UnitPrice <= 0: exclude (log count).
 - Exact duplicate rows (~5K): drop (log count).
 - Dec 2011 is a partial month (ends ~Dec 9): flag it in charts and docs.
