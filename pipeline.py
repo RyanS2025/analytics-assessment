@@ -9,6 +9,7 @@ script fails if rows, revenue, or table keys don't check out.
 
 Run: python pipeline.py
 """
+
 from pathlib import Path
 
 import duckdb
@@ -32,7 +33,9 @@ def revenue(df):
 
 def load_raw(path):
     # Excel stores some IDs/descriptions as numbers; force strings so each column has one type.
-    df = pd.read_excel(path, dtype={"InvoiceNo": str, "StockCode": str, "Description": str})
+    df = pd.read_excel(
+        path, dtype={"InvoiceNo": str, "StockCode": str, "Description": str}
+    )
     print(f"Loaded {len(df):,} rows, revenue {revenue(df):,.2f}")
     return df
 
@@ -52,7 +55,9 @@ def clean(raw):
     df = drop_rows(raw, raw.duplicated(), "exact duplicate rows", log)
 
     # Rule 2: "A" invoices are bad-debt adjustments, not sales.
-    df = drop_rows(df, df["InvoiceNo"].str.startswith("A"), "'A' adjustment invoices", log)
+    df = drop_rows(
+        df, df["InvoiceNo"].str.startswith("A"), "'A' adjustment invoices", log
+    )
 
     # Rule 3: UnitPrice <= 0 (free items, stock write-offs). This also catches the
     # negative-quantity rows that are not cancellations (damaged/lost stock).
@@ -71,46 +76,67 @@ def clean(raw):
     # Fix StockCode case: "85123a" and "85123A" are the same product. Done after the
     # drop rules so it can't create new "exact duplicates" and change their counts.
     upper_code = df["StockCode"].str.upper()
-    print(f"[fix] lowercase StockCode -> uppercase: {(df['StockCode'] != upper_code).sum():,} rows")
+    print(
+        f"[fix] lowercase StockCode -> uppercase: {(df['StockCode'] != upper_code).sum():,} rows"
+    )
     df["StockCode"] = upper_code
 
     # Flag (keep) cancellations. Revenue is NET, so these stay in as negative lines.
     df["is_cancellation"] = df["InvoiceNo"].str.startswith("C")
     cancels = df[df["is_cancellation"]]
-    print(f"[flag] cancellations: {len(cancels):,} rows, revenue {revenue(cancels):,.2f}")
+    print(
+        f"[flag] cancellations: {len(cancels):,} rows, revenue {revenue(cancels):,.2f}"
+    )
     leftover = ((df["Quantity"] < 0) & ~df["is_cancellation"]).sum()
     print(f"[check] negative-qty rows outside cancellations: {leftover}")
 
     # Flag (keep) non-product lines. They count toward revenue, not toward Top Products.
     df["is_product"] = df["StockCode"].str.fullmatch(PRODUCT_CODE_PATTERN)
     non_product = df[~df["is_product"]]
-    print(f"[flag] non-product lines: {len(non_product):,} rows, revenue {revenue(non_product):,.2f}")
+    print(
+        f"[flag] non-product lines: {len(non_product):,} rows, revenue {revenue(non_product):,.2f}"
+    )
     print(f"       codes: {non_product['StockCode'].value_counts().to_dict()}")
 
     # Keep rows with no CustomerID: real revenue, but excluded later from per-customer KPIs.
     missing = df["CustomerID"].isna()
-    print(f"[keep] missing CustomerID: {missing.sum():,} rows ({missing.mean():.1%}), "
-          f"revenue {revenue(df[missing]):,.2f}")
+    print(
+        f"[keep] missing CustomerID: {missing.sum():,} rows ({missing.mean():.1%}), "
+        f"revenue {revenue(df[missing]):,.2f}"
+    )
 
     # Derived columns.
     df["invoice_month"] = df["InvoiceDate"].dt.to_period("M").dt.to_timestamp()
     df["line_revenue"] = df["Quantity"] * df["UnitPrice"]
-    print(f"[note] last invoice: {df['InvoiceDate'].max()} -> Dec 2011 is a partial month")
+    print(
+        f"[note] last invoice: {df['InvoiceDate'].max()} -> Dec 2011 is a partial month"
+    )
 
-    df = df.rename(columns={
-        "InvoiceNo": "invoice_no",
-        "StockCode": "stock_code",
-        "Description": "description",
-        "Quantity": "quantity",
-        "InvoiceDate": "invoice_ts",
-        "UnitPrice": "unit_price",
-        "CustomerID": "customer_id",
-        "Country": "country",
-    })
+    df = df.rename(
+        columns={
+            "InvoiceNo": "invoice_no",
+            "StockCode": "stock_code",
+            "Description": "description",
+            "Quantity": "quantity",
+            "InvoiceDate": "invoice_ts",
+            "UnitPrice": "unit_price",
+            "CustomerID": "customer_id",
+            "Country": "country",
+        }
+    )
     columns = [
-        "invoice_no", "stock_code", "description", "customer_id", "country",
-        "invoice_ts", "invoice_month", "quantity", "unit_price", "line_revenue",
-        "is_cancellation", "is_product",
+        "invoice_no",
+        "stock_code",
+        "description",
+        "customer_id",
+        "country",
+        "invoice_ts",
+        "invoice_month",
+        "quantity",
+        "unit_price",
+        "line_revenue",
+        "is_cancellation",
+        "is_product",
     ]
     return df[columns].reset_index(drop=True), log
 
@@ -124,14 +150,20 @@ def reconcile(raw, clean_df, log):
 
     # raise, not assert: `python -O` silently skips asserts, and this check must always run.
     if len(raw) - dropped_rows != len(clean_df):
-        raise ValueError(f"row counts don't reconcile: {len(raw):,} raw - {dropped_rows:,} dropped "
-                         f"!= {len(clean_df):,} clean")
+        raise ValueError(
+            f"row counts don't reconcile: {len(raw):,} raw - {dropped_rows:,} dropped "
+            f"!= {len(clean_df):,} clean"
+        )
     if round(raw_revenue - dropped_revenue, 2) != round(clean_revenue, 2):
-        raise ValueError(f"revenue doesn't reconcile: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} "
-                         f"dropped != {clean_revenue:,.2f} clean")
+        raise ValueError(
+            f"revenue doesn't reconcile: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} "
+            f"dropped != {clean_revenue:,.2f} clean"
+        )
 
     print(f"[ok] rows: {len(raw):,} raw - {dropped_rows:,} dropped = {len(clean_df):,}")
-    print(f"[ok] revenue: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} dropped = {clean_revenue:,.2f}")
+    print(
+        f"[ok] revenue: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} dropped = {clean_revenue:,.2f}"
+    )
 
 
 FACT_SALES_SQL = """
@@ -194,59 +226,46 @@ WHERE c.rn = 1
 
 # Each check is a query that must return 0.
 WAREHOUSE_CHECKS = {
-    "fact_sales row count differs from parquet":
-        "SELECT (SELECT count(*) FROM fact_sales) - (SELECT count(*) FROM stg)",
-    "fact_sales revenue differs from parquet":
-        "SELECT round((SELECT sum(line_revenue) FROM fact_sales) - (SELECT sum(line_revenue) FROM stg), 2)",
-    "duplicate stock_code in dim_product":
-        "SELECT count(*) - count(DISTINCT stock_code) FROM dim_product",
-    "duplicate customer_id in dim_customer":
-        "SELECT count(*) - count(DISTINCT customer_id) FROM dim_customer",
-    "fact rows with no dim_product match":
-        """SELECT count(*) FROM fact_sales f
+    "fact_sales row count differs from parquet": "SELECT (SELECT count(*) FROM fact_sales) - (SELECT count(*) FROM stg)",
+    "fact_sales revenue differs from parquet": "SELECT round((SELECT sum(line_revenue) FROM fact_sales) - (SELECT sum(line_revenue) FROM stg), 2)",
+    "duplicate stock_code in dim_product": "SELECT count(*) - count(DISTINCT stock_code) FROM dim_product",
+    "duplicate customer_id in dim_customer": "SELECT count(*) - count(DISTINCT customer_id) FROM dim_customer",
+    "fact rows with no dim_product match": """SELECT count(*) FROM fact_sales f
            LEFT JOIN dim_product p ON p.stock_code = f.stock_code
            WHERE p.stock_code IS NULL""",
-    "fact rows with no dim_customer match":
-        """SELECT count(*) FROM fact_sales f
+    "fact rows with no dim_customer match": """SELECT count(*) FROM fact_sales f
            LEFT JOIN dim_customer c ON c.customer_id = f.customer_id
            WHERE f.customer_id IS NOT NULL AND c.customer_id IS NULL""",
     # KPI views round each row to pennies, so their sum can drift from the exact
     # total by a few pence. These return 1 if the gap is more than £1.
-    "kpi_monthly_revenue doesn't add up to fact_sales":
-        """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_monthly_revenue)
+    "kpi_monthly_revenue doesn't add up to fact_sales": """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_monthly_revenue)
                          - (SELECT sum(line_revenue) FROM fact_sales)) > 1 AS INTEGER)""",
-    "kpi_customer_revenue doesn't add up to known-customer revenue":
-        """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_customer_revenue)
+    "kpi_customer_revenue doesn't add up to known-customer revenue": """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_customer_revenue)
                          - (SELECT sum(line_revenue) FROM fact_sales WHERE customer_id IS NOT NULL)) > 1 AS INTEGER)""",
-    "kpi_top_products doesn't add up to product revenue":
-        """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_top_products)
+    "kpi_top_products doesn't add up to product revenue": """SELECT CAST(abs((SELECT sum(net_revenue) FROM kpi_top_products)
                          - (SELECT sum(line_revenue) FROM fact_sales WHERE is_product)) > 1 AS INTEGER)""",
     # The "active" rule is written twice (dim_customer SQL above, customer_monthly view).
     # This catches the two drifting apart.
-    "dim_customer.first_purchase_month disagrees with customer_monthly":
-        """SELECT count(*) FROM dim_customer c
+    "dim_customer.first_purchase_month disagrees with customer_monthly": """SELECT count(*) FROM dim_customer c
            LEFT JOIN (SELECT customer_id, min(invoice_month) AS first_active
                       FROM customer_monthly WHERE is_active GROUP BY customer_id) a
              ON a.customer_id = c.customer_id
            WHERE c.first_purchase_month IS DISTINCT FROM a.first_active""",
     # Dashboard views (month x country) must add back up to the official KPI views.
-    "sales_by_month_country doesn't match kpi_monthly_revenue / kpi_monthly_aov":
-        """SELECT count(*) FROM kpi_monthly_revenue k
+    "sales_by_month_country doesn't match kpi_monthly_revenue / kpi_monthly_aov": """SELECT count(*) FROM kpi_monthly_revenue k
            JOIN kpi_monthly_aov a ON a.invoice_month = k.invoice_month
            LEFT JOIN (SELECT invoice_month, sum(net_revenue) AS net, sum(orders) AS orders
                       FROM sales_by_month_country GROUP BY invoice_month) s
              ON s.invoice_month = k.invoice_month
            WHERE s.invoice_month IS NULL OR abs(s.net - k.net_revenue) > 1 OR s.orders <> a.orders""",
-    "retention_by_month_country doesn't match kpi_monthly_retention":
-        """SELECT count(*) FROM kpi_monthly_retention k
+    "retention_by_month_country doesn't match kpi_monthly_retention": """SELECT count(*) FROM kpi_monthly_retention k
            LEFT JOIN (SELECT invoice_month, sum(customers_prev_month) AS prev,
                              sum(customers_retained) AS kept
                       FROM retention_by_month_country GROUP BY invoice_month) r
              ON r.invoice_month = k.invoice_month
            WHERE r.invoice_month IS NULL OR r.prev <> k.customers_prev_month
               OR r.kept <> k.customers_retained""",
-    "product_sales_by_month_country doesn't match kpi_top_products":
-        """SELECT count(*) FROM kpi_top_products k
+    "product_sales_by_month_country doesn't match kpi_top_products": """SELECT count(*) FROM kpi_top_products k
            LEFT JOIN (SELECT stock_code, sum(net_revenue) AS net, sum(orders) AS orders
                       FROM product_sales_by_month_country GROUP BY stock_code) g
              ON g.stock_code = k.stock_code
@@ -260,17 +279,25 @@ def build_warehouse(parquet_path, db_path):
     db_path.unlink(missing_ok=True)
     with duckdb.connect(str(db_path)) as con:
         # Temp staging table: lives only for this connection, not saved in the file.
-        con.execute(f"CREATE TEMP TABLE stg AS SELECT * FROM read_parquet('{parquet_path}')")
+        con.execute(
+            f"CREATE TEMP TABLE stg AS SELECT * FROM read_parquet('{parquet_path}')"
+        )
         con.execute(FACT_SALES_SQL)
         con.execute(DIM_PRODUCT_SQL)
         con.execute(DIM_CUSTOMER_SQL)
         con.execute(METRICS_SQL_PATH.read_text())  # all KPI views (several statements)
 
         for table in ["fact_sales", "dim_product", "dim_customer"]:
-            print(f"[table] {table}: {con.execute(f'SELECT count(*) FROM {table}').fetchone()[0]:,} rows")
-        views = con.execute("SELECT view_name FROM duckdb_views() WHERE NOT internal ORDER BY 1").fetchall()
+            print(
+                f"[table] {table}: {con.execute(f'SELECT count(*) FROM {table}').fetchone()[0]:,} rows"
+            )
+        views = con.execute(
+            "SELECT view_name FROM duckdb_views() WHERE NOT internal ORDER BY 1"
+        ).fetchall()
         print(f"[views] {', '.join(v[0] for v in views)}")
-        no_first = con.execute("SELECT count(*) FROM dim_customer WHERE first_purchase_month IS NULL").fetchone()[0]
+        no_first = con.execute(
+            "SELECT count(*) FROM dim_customer WHERE first_purchase_month IS NULL"
+        ).fetchone()[0]
         print(f"[note] customers with no month of net revenue > 0: {no_first}")
 
         for problem, sql in WAREHOUSE_CHECKS.items():

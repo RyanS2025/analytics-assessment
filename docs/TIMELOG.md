@@ -23,3 +23,7 @@ Timebox: 3–4 hours.
 | 2026-12-01 23:45 | Block 7 done: all assessment deliverables in place |
 | 2026-12-01 23:47 | Block 8: README polish for GitHub (badges, callouts, Mermaid, screenshot, TOC) |
 | 2026-12-01 23:50 | Block 8: polished README ready for review (diff shown) |
+| 2026-12-01 23:51 | Block 8: README polish committed + pushed (5756242) |
+| 2026-12-01 23:55 | Block 8 done: GitHub render (badges, 5 callouts, Mermaid, screenshot) + live link verified |
+| 2026-12-01 23:57 | Block 9: repo tidy-up (file moves, .gitignore, docs index, ruff format, link fixes, TIP + Mermaid fixes) |
+| 2026-12-02 00:02 | Block 9: tidy-up ready for review (tree + diff shown) |

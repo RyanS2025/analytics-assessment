@@ -10,7 +10,7 @@
 - Small steps. Do one block at a time, then stop and explain what you did in 3–5 bullets.
 - Before writing code for a block, show me a short plan and wait for my OK.
 - Short, plain comments. No over-engineering, no extra frameworks.
-- After each block: append decisions/assumptions to `NOTES.md` and remind me to commit.
+- After each block: append decisions/assumptions to `docs/NOTES.md` and remind me to commit.
 - Never silently drop data. Every cleaning rule must log how many rows it affected.
 
 ## Stack (decided)
@@ -48,5 +48,6 @@
 4. Observed revenue per customer (CLV proxy, not true CLV)
 5. Top products by net revenue
 
-## Deliverables (repo root)
-README.md, pipeline.py, metrics_definitions.sql, metrics_documentation.md, requirements.txt, dashboard.py, dashboard_link.txt, NOTES.md, TIMELOG.md
+## Deliverables
+Repo root: README.md, pipeline.py, metrics_definitions.sql, metrics_documentation.md, requirements.txt, dashboard.py, dashboard_link.txt
+docs/: NOTES.md, TIMELOG.md

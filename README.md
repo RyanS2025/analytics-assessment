@@ -9,6 +9,7 @@ A small, reproducible analytics stack on the UCI Online Retail dataset (a UK onl
 
 > [!TIP]
 > **Live dashboard:** https://ryan-retail-kpis.streamlit.app/
+>
 > If the app has been idle, the first load can take about 40 s while it wakes up. Backup screenshots: [dashboard.pdf](dashboard.pdf).
 
 ![Online Retail KPIs dashboard: KPI tiles, monthly revenue and retention charts, top 10 products, revenue by country](docs/img/dashboard.png)
@@ -52,7 +53,7 @@ The backlog was meant to be bigger than 3–4 hours, so I aimed for the smallest
 
 I spent most of my time on data correctness over features. Every KPI sits on top of the cleaning rules, so one wrong rule would make every number wrong. Looking at raw rows paid off: the 2 biggest orders in the dataset (£245k combined) were cancelled within about 15 minutes. That's why everything uses net revenue, and why an "active" customer means net revenue > 0 that month.
 
-I used Claude Code to write most of the code, given the time constraint. My job was making the calls and checking the output. I verified the raw counts myself in `scratch.py`, recomputed Feb 2011 retention by hand (258 ÷ 736 = 35.05%, which matched the view), and tested the dashboard filters in the browser. The split is in [docs/ai_usage.md](docs/ai_usage.md).
+I used Claude Code to write most of the code, given the time constraint. My job was making the calls and checking the output. I verified the raw counts myself in `scripts/verify_counts.py`, recomputed Feb 2011 retention by hand (258 ÷ 736 = 35.05%, which matched the view), and tested the dashboard filters in the browser. The split is in [docs/ai_usage.md](docs/ai_usage.md).
 
 ## Priorities (in order)
 
@@ -89,20 +90,20 @@ pytest
 
 ```mermaid
 flowchart TD
-    raw["data/raw/Online Retail.xlsx<br/>541,909 rows · not committed"]:::source
-    clean["pipeline.py · clean() in pandas<br/>drop: exact duplicates · 'A' invoices · UnitPrice ≤ 0<br/>flag: is_cancellation · is_product<br/>fix: column types · StockCode case"]:::pipeline
-    recon{{"reconcile()<br/>rows AND £ must add up,<br/>or the run stops (ValueError)"}}:::checks
-    parquet["data/processed/sales_clean.parquet<br/>534,128 rows · not committed"]:::pipeline
-    tables["retail.duckdb · build_warehouse()<br/>fact_sales · dim_product · dim_customer<br/>committed · 8 MB"]:::warehouse
-    views["metrics_definitions.sql<br/>5 KPI views + 1 helper + 3 dashboard views"]:::warehouse
-    checks{{"13 SQL checks<br/>each must return 0,<br/>or the build stops (ValueError)"}}:::checks
-    dash["dashboard.py · Streamlit<br/>read-only, queries views only"]:::dashboard
-    live["ryan-retail-kpis.streamlit.app"]:::dashboard
+    raw["Online Retail.xlsx<br/>541,909 rows"]:::source
+    clean["clean() · pandas<br/>drop · flag · fix"]:::pipeline
+    recon{{"reconcile()<br/>rows + £ add up"}}:::checks
+    parquet["sales_clean.parquet<br/>534,128 rows"]:::pipeline
+    tables["retail.duckdb<br/>fact + 2 dims"]:::warehouse
+    views["metrics_definitions.sql<br/>9 views"]:::warehouse
+    checks{{"13 SQL checks<br/>all return 0"}}:::checks
+    dash["dashboard.py<br/>reads views only"]:::dashboard
+    live["Live app<br/>streamlit.app"]:::dashboard
 
     raw --> clean --> recon
-    recon -->|"rows + £ reconcile"| parquet
+    recon -->|"pass"| parquet
     parquet --> tables --> views --> checks
-    checks -->|"all 13 pass → commit + push"| dash
+    checks -->|"pass → commit + push"| dash
     dash --> live
 
     classDef source fill:#eeeeee,stroke:#888888,color:#222222
@@ -158,16 +159,17 @@ Full definitions, edge cases, and sanity values are in [metrics_documentation.md
 | `dashboard_link.txt` | Live URL |
 | `retail.duckdb` | Built warehouse, committed so the deployed app needs no raw data |
 | `requirements.txt` | Pinned dependencies (what the deployed app installs) |
-| `requirements-dev.txt` | Adds pytest on top of `requirements.txt`, for local testing |
+| `requirements-dev.txt` | Adds pytest and ruff (the formatter) on top of `requirements.txt`, for local testing |
 | `pytest.ini` | Lets the tests import `pipeline.py` from the repo root |
 | `tests/test_pipeline.py` | 4 unit tests on a tiny made-up dataset with known answers |
+| `docs/README.md` | Index of the docs folder: what each doc is for and when to read it |
 | `docs/decisions.md` | 22 decisions, each with options, the choice, and why |
 | `docs/data_quality.md` | Every cleaning rule, with rows and £ affected |
 | `docs/ai_usage.md` | What Claude did vs. what I did, changed, or verified |
+| `docs/NOTES.md` | Running log of decisions per block, plus my own hand checks |
+| `docs/TIMELOG.md` | Timestamps per block |
 | `docs/img/dashboard.png` | The dashboard screenshot used in this README |
-| `NOTES.md` | Running log of decisions per block, plus my own hand checks |
-| `TIMELOG.md` | Timestamps per block |
-| `scratch.py` | My independent hand verification |
+| `scripts/verify_counts.py` | My independent hand verification of the raw counts (run from the repo root) |
 | `CLAUDE.md` | Project instructions for the AI assistant |
 
 </details>
@@ -214,9 +216,9 @@ The deployed app reads the committed `retail.duckdb`, and Streamlit Cloud redepl
 
 ## Time spent
 
-About 62 minutes of wall-clock time from start to deploy (22:22–23:24), and 88 in total against a 210-minute plan, working with Claude Code.
+About 62 minutes of wall-clock time from start to deploy (22:22–23:24), and 100 in total against a 210-minute plan, working with Claude Code.
 
-That time includes my own hand verification, done alongside each block: independent counts in `scratch.py`, Feb 2011 retention recomputed in pandas, and filter checks in the browser. What Claude did and what I did are split out in [docs/ai_usage.md](docs/ai_usage.md); timestamps are in [TIMELOG.md](TIMELOG.md).
+That time includes my own hand verification, done alongside each block: independent counts in `scripts/verify_counts.py`, Feb 2011 retention recomputed in pandas, and filter checks in the browser. What Claude did and what I did are split out in [docs/ai_usage.md](docs/ai_usage.md); timestamps are in [docs/TIMELOG.md](docs/TIMELOG.md).
 
 | Block | Planned | Actual |
 |---|---|---|
@@ -230,9 +232,10 @@ That time includes my own hand verification, done alongside each block: independ
 | **Total to deploy** | **180** | **62** |
 | 6. README + review + stretch tests | 30 | 11 |
 | 7. Final requirements check (refresh docs, planned column, dashboard.pdf) | — | 3 |
-| 8. README polish for GitHub (badges, callouts, Mermaid, screenshot) | — | 3 |
-| Commits + planning between blocks 5–8 | — | 9 |
-| **Total** | **210** | **88** (22:22–23:50) |
+| 8. README polish for GitHub (badges, callouts, Mermaid, screenshot), incl. push + render check | — | 8 |
+| 9. Repo tidy-up (file moves, docs index, ruff format, link fixes) | — | 5 |
+| Commits + planning between blocks 5–9 | — | 11 |
+| **Total** | **210** | **100** (22:22 – 00:02 next day) |
 
 ## Done vs. deferred
 

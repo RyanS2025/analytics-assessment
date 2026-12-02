@@ -1,11 +1,12 @@
-# Raw data (large, re-downloadable)
-data/raw/
-# Intermediate parquet: rebuilt by pipeline.py; retail.duckdb holds everything the app needs
-data/processed/
+# Data: raw file (large, re-downloadable) and the intermediate parquet (rebuilt by pipeline.py).
+# retail.duckdb lives at the repo root and holds everything the app needs.
+data/
 
 # Python
 .venv/
 __pycache__/
+.mypy_cache/
+.pytest_cache/
 
 # Local clutter / tool state
 .DS_Store

@@ -105,9 +105,19 @@ Running log of decisions and assumptions, one section per block.
   - NOTE / WARNING / IMPORTANT / WARNING callouts (net revenue, partial Dec 2011, reconciliation, refresh rule)
 - Replaced the ASCII diagram with a Mermaid flowchart. Each stage has its own `classDef` colour, and the reconcile step and the 13 checks are red hexagons placed where they run.
 - Views table and repo map moved into `<details>` blocks.
-- The "tests passing" badge is static: it's not backed by CI (CI is next step #1).
+- The "tests passing" badge is static: it's not backed by CI (CI is next step #1). Relabelled "tests: passing locally" before committing.
+- After the push, checked the live GitHub render: 4 badges, 5 callouts, the screenshot and the Mermaid diagram (9 nodes, all 5 colours, 0 syntax errors) all render, and none of the 33 internal links are broken.
 
-## My own checks (done by hand in scratch.py, not by Claude)
+## Block 9: Repo tidy-up
+- Moved `NOTES.md` and `TIMELOG.md` → `docs/`, and `scratch.py` → `scripts/verify_counts.py` (with a 2-line header). Used `git mv`, so file history follows the move.
+- `.gitignore` now covers `data/`, `.venv/`, `__pycache__/`, `.mypy_cache/`, `.pytest_cache/`, `.DS_Store` and `.remember/`. None of them was tracked.
+- Added `docs/README.md`, an index of the docs folder.
+- Ran `ruff format` on all 4 `.py` files. **Proof it changed no code:** each file's syntax tree (AST) is identical before and after. The only manual edits were 3 trailing comments moved onto their own line, because ruff had wrapped those lines awkwardly.
+- Updated every reference to the moved files (README repo map, time section and one path in Approach; CLAUDE.md; ai_usage.md; this file). A grep finds no old paths, and every relative Markdown link resolves.
+- README: added a blank line in the TIP callout so its two sentences don't run together; shortened the Mermaid labels so the diagram is more compact (same 9 nodes, colours and check points).
+- `python pipeline.py` passes all 13 checks and `pytest` passes 4 tests. The rebuild touched `retail.duckdb`, so the committed copy was restored.
+
+## My own checks (done by hand in scripts/verify_counts.py, not by Claude)
 - Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
 - Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.
 - Found the Description mixed-type error myself when saving to parquet.
