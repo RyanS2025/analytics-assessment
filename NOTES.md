@@ -24,5 +24,15 @@ Running log of decisions and assumptions, one section per block.
 
 ## Decision (for Block 3): a customer is "active" in a month only if their net revenue that month is > 0
 - Why: customer 12346 (Jan 2011, 74,215 units, £77,183.60) and customer 16446 (Dec 2011, 80,995 units, £168,469.60) each placed a huge order that was cancelled within ~15 min the same day, so each month nets to £0. Counting them as active would treat a cancelled order as a retained customer.
-- Reach: this is wider than those two customers. **690 of 13,674 customer-months (5.0%)** have net revenue ≤ 0. 670 are negative (only cancellations or returns that month) and 20 are exactly zero. None of them count as active.
+- Reach: this is wider than those two customers. **699 of 13,674 customer-months (5.1%)** have net revenue ≤ 0 after rounding to 2 decimals. 666 are negative (only cancellations or returns that month) and 33 are exactly zero. None of them count as active. (Corrected in Block 2: the earlier 690/670/20 used unrounded sums.)
 - The same definition applies on both sides of retention: the month M−1 base and the month M repeat buyers.
+- Net revenue is **rounded to 2 decimals before the `> 0` test**. Ten customer-months net to float leftovers like 1.4e-13 rather than 0, and unrounded sums can even flip sign depending on summation order (pandas and DuckDB gave slightly different counts).
+
+## Block 2: DuckDB warehouse → `retail.duckdb`
+- `build_warehouse()` in `pipeline.py` rebuilds `fact_sales`, `dim_product`, and `dim_customer` from the parquet on every run (`CREATE OR REPLACE`). The table SQL lives in `pipeline.py`; the KPI views will go in `metrics_definitions.sql`.
+- New cleaning rule: StockCode uppercased (1,974 rows, 117 codes), e.g. `85123a` → `85123A`, which has the same description. It runs after the drop rules so Block 1's duplicate count stays the same. It leaves 2 rows as exact duplicates; they're kept.
+- `dim_product`: most frequent description per code, ties alphabetical. 3,827 codes (3,937 before merging case variants). It includes non-product codes (POST etc.) so every fact row joins.
+- `dim_customer`: 4,371 customers. Country is the most frequent (8 customers have 2 countries); `fact_sales.country` keeps the per-sale value.
+- `first_purchase_month` = first month with net revenue > 0, which is the same rule as "active". **44 customers have NULL** (e.g. 12346, whose only order was cancelled). They stay in the table so their fact rows still join.
+- 6 checks fail the run if broken: fact rows and revenue match the parquet, keys are unique in both dims, and no fact row is missing from either dim.
+- `retail.duckdb` is 8 MB and the parquet is 4.2 MB. Whether to commit them is still the deploy block's decision.

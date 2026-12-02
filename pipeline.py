@@ -1,17 +1,22 @@
-"""Load the raw UCI Online Retail file, apply cleaning rules, write a clean parquet.
+"""Load the raw UCI Online Retail file, clean it, and build the DuckDB warehouse.
+
+1. Clean with pandas -> data/processed/sales_clean.parquet
+2. Build fact_sales, dim_product, dim_customer in retail.duckdb from that parquet
 
 Every rule prints how many rows (and how much revenue) it touches, and the
-script fails if rows or revenue don't reconcile at the end.
+script fails if rows, revenue, or table keys don't check out.
 
 Run: python pipeline.py
 """
 from pathlib import Path
 
+import duckdb
 import pandas as pd
 
 ROOT = Path(__file__).parent
 RAW_PATH = ROOT / "data/raw/Online Retail.xlsx"
 CLEAN_PATH = ROOT / "data/processed/sales_clean.parquet"
+DB_PATH = ROOT / "retail.duckdb"
 
 # Real product codes: 5 digits + optional letters (e.g. 85123A), or DCGS* (web/eBay items).
 # Everything else (POST, DOT, M, D, BANK CHARGES, gift vouchers, ...) is non-product.
@@ -60,6 +65,12 @@ def clean(raw):
     df["CustomerID"] = df["CustomerID"].astype("Int64")
     # Make sure InvoiceDate is a real datetime before deriving the month (raises if not parseable).
     df["InvoiceDate"] = pd.to_datetime(df["InvoiceDate"])
+
+    # Fix StockCode case: "85123a" and "85123A" are the same product. Done after the
+    # drop rules so it can't create new "exact duplicates" and change their counts.
+    upper_code = df["StockCode"].str.upper()
+    print(f"[fix] lowercase StockCode -> uppercase: {(df['StockCode'] != upper_code).sum():,} rows")
+    df["StockCode"] = upper_code
 
     # Flag (keep) cancellations. Revenue is NET, so these stay in as negative lines.
     df["is_cancellation"] = df["InvoiceNo"].str.startswith("C")
@@ -116,6 +127,105 @@ def reconcile(raw, clean_df, log):
     print(f"[ok] revenue: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} dropped = {clean_revenue:,.2f}")
 
 
+FACT_SALES_SQL = """
+CREATE OR REPLACE TABLE fact_sales AS
+SELECT invoice_no, stock_code, customer_id, country, invoice_ts,
+       CAST(invoice_month AS DATE) AS invoice_month,
+       quantity, unit_price, line_revenue, is_cancellation, is_product
+FROM stg
+"""
+
+# One row per stock_code: its most frequent description.
+# Ties (4 codes) are broken alphabetically so every run gives the same answer.
+DIM_PRODUCT_SQL = """
+CREATE OR REPLACE TABLE dim_product AS
+WITH counts AS (
+    SELECT stock_code, description, count(*) AS n
+    FROM stg
+    GROUP BY stock_code, description
+),
+ranked AS (
+    SELECT stock_code, description,
+           ROW_NUMBER() OVER (PARTITION BY stock_code ORDER BY n DESC, description) AS rn
+    FROM counts
+)
+SELECT stock_code, description FROM ranked WHERE rn = 1
+"""
+
+# One row per known customer: most frequent country (ties alphabetical), and the
+# first month their net revenue was > 0 (NULL if never; same rule as "active").
+DIM_CUSTOMER_SQL = """
+CREATE OR REPLACE TABLE dim_customer AS
+WITH country_counts AS (
+    SELECT customer_id, country, count(*) AS n
+    FROM fact_sales
+    WHERE customer_id IS NOT NULL
+    GROUP BY customer_id, country
+),
+main_country AS (
+    SELECT customer_id, country,
+           ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY n DESC, country) AS rn
+    FROM country_counts
+),
+monthly AS (
+    SELECT customer_id, invoice_month, round(sum(line_revenue), 2) AS net_revenue
+    FROM fact_sales
+    WHERE customer_id IS NOT NULL
+    GROUP BY customer_id, invoice_month
+),
+first_month AS (
+    SELECT customer_id,
+           min(invoice_month) FILTER (WHERE net_revenue > 0) AS first_purchase_month
+    FROM monthly
+    GROUP BY customer_id
+)
+SELECT c.customer_id, c.country, f.first_purchase_month
+FROM main_country c
+JOIN first_month f ON f.customer_id = c.customer_id
+WHERE c.rn = 1
+"""
+
+# Each check is a query that must return 0.
+WAREHOUSE_CHECKS = {
+    "fact_sales row count differs from parquet":
+        "SELECT (SELECT count(*) FROM fact_sales) - (SELECT count(*) FROM stg)",
+    "fact_sales revenue differs from parquet":
+        "SELECT round((SELECT sum(line_revenue) FROM fact_sales) - (SELECT sum(line_revenue) FROM stg), 2)",
+    "duplicate stock_code in dim_product":
+        "SELECT count(*) - count(DISTINCT stock_code) FROM dim_product",
+    "duplicate customer_id in dim_customer":
+        "SELECT count(*) - count(DISTINCT customer_id) FROM dim_customer",
+    "fact rows with no dim_product match":
+        """SELECT count(*) FROM fact_sales f
+           LEFT JOIN dim_product p ON p.stock_code = f.stock_code
+           WHERE p.stock_code IS NULL""",
+    "fact rows with no dim_customer match":
+        """SELECT count(*) FROM fact_sales f
+           LEFT JOIN dim_customer c ON c.customer_id = f.customer_id
+           WHERE f.customer_id IS NOT NULL AND c.customer_id IS NULL""",
+}
+
+
+def build_warehouse(parquet_path, db_path):
+    """Rebuild the three warehouse tables from the clean parquet, then run checks."""
+    with duckdb.connect(str(db_path)) as con:
+        # Temp staging table: lives only for this connection, not saved in the file.
+        con.execute(f"CREATE TEMP TABLE stg AS SELECT * FROM read_parquet('{parquet_path}')")
+        con.execute(FACT_SALES_SQL)
+        con.execute(DIM_PRODUCT_SQL)
+        con.execute(DIM_CUSTOMER_SQL)
+
+        for table in ["fact_sales", "dim_product", "dim_customer"]:
+            print(f"[table] {table}: {con.execute(f'SELECT count(*) FROM {table}').fetchone()[0]:,} rows")
+        no_first = con.execute("SELECT count(*) FROM dim_customer WHERE first_purchase_month IS NULL").fetchone()[0]
+        print(f"[note] customers with no month of net revenue > 0: {no_first}")
+
+        for problem, sql in WAREHOUSE_CHECKS.items():
+            result = con.execute(sql).fetchone()[0]
+            assert result == 0, f"{problem}: {result}"
+        print(f"[ok] {len(WAREHOUSE_CHECKS)} warehouse checks passed")
+
+
 def main():
     raw = load_raw(RAW_PATH)
     clean_df, log = clean(raw)
@@ -123,6 +233,8 @@ def main():
     CLEAN_PATH.parent.mkdir(parents=True, exist_ok=True)
     clean_df.to_parquet(CLEAN_PATH, index=False)
     print(f"Wrote {len(clean_df):,} rows to {CLEAN_PATH.relative_to(ROOT)}")
+    build_warehouse(CLEAN_PATH, DB_PATH)
+    print(f"Wrote warehouse to {DB_PATH.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

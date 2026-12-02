@@ -7,3 +7,5 @@ Timebox: 3–4 hours.
 | 2026-12-01 22:22 | Start. Block 0: repo skeleton + env |
 | 2026-12-01 22:26 | Block 1: profile raw file + plan |
 | 2026-12-01 22:37 | Block 1 done: pipeline.py cleans + reconciles |
+| 2026-12-01 22:39 | Block 2: profile dims + plan |
+| 2026-12-01 22:46 | Block 2 done: DuckDB fact + 2 dims, 6 checks pass |

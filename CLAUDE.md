@@ -33,6 +33,8 @@
 - Exact duplicate rows (~5K): drop (log count).
 - Dec 2011 is a partial month (ends ~Dec 9): flag it in charts and docs.
 - Same StockCode can have several Descriptions: use the most frequent one in dim_product.
+- StockCode case variants (85123a vs 85123A) are the same product: uppercase in pipeline.py (after the drop rules).
+- Net revenue "> 0" tests (active customer, first_purchase_month) round to 2 decimals first: float leftovers like 1e-13 exist.
 
 ## Data model
 - `fact_sales` (one row per invoice line): invoice_no, stock_code, customer_id, country, invoice_ts, invoice_month, quantity, unit_price, line_revenue, is_cancellation, is_product
