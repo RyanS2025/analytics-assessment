@@ -94,6 +94,19 @@ Running log of decisions and assumptions, one section per block.
 - README time table now has Planned vs Actual. The original plan was explore 30 + pipeline 60 (blocks 1–2), metrics 45, dashboard 45, README 30, for 210 minutes. Deploy and setup weren't in the plan.
 - `dashboard.pdf`: 2 pages of screenshots from the live app (unfiltered, and filtered to Germany), as a backup in case the app is asleep. Mentioned in `dashboard_link.txt` and the README repo map.
 
+## Block 8: README polish for GitHub
+- Layout only; no facts or numbers changed. Approach and Priorities were diffed against the last commit: identical.
+- Added:
+  - shields.io badges (Python, DuckDB, Streamlit, tests)
+  - a TIP callout with the live link
+  - the dashboard screenshot (`docs/img/dashboard.png`, the same capture as page 1 of `dashboard.pdf`, pulled from the PDF)
+  - a headline-numbers table
+  - a table of contents
+  - NOTE / WARNING / IMPORTANT / WARNING callouts (net revenue, partial Dec 2011, reconciliation, refresh rule)
+- Replaced the ASCII diagram with a Mermaid flowchart. Each stage has its own `classDef` colour, and the reconcile step and the 13 checks are red hexagons placed where they run.
+- Views table and repo map moved into `<details>` blocks.
+- The "tests passing" badge is static: it's not backed by CI (CI is next step #1).
+
 ## My own checks (done by hand in scratch.py, not by Claude)
 - Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
 - Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.

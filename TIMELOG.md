@@ -21,3 +21,5 @@ Timebox: 3–4 hours.
 | 2026-12-01 23:39 | Block 6 done: 4 unit tests pass, audit has 0 real mismatches |
 | 2026-12-01 23:42 | Block 7: final requirements check (KPI refresh/latency, planned column, dashboard.pdf) |
 | 2026-12-01 23:45 | Block 7 done: all assessment deliverables in place |
+| 2026-12-01 23:47 | Block 8: README polish for GitHub (badges, callouts, Mermaid, screenshot, TOC) |
+| 2026-12-01 23:50 | Block 8: polished README ready for review (diff shown) |
