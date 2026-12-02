@@ -47,6 +47,25 @@ Running log of decisions and assumptions, one section per block.
 - `net_quantity` is cast to BIGINT. DuckDB's `sum()` returns HUGEINT, which pandas reads as float.
 - Headline values: net £9.74M, overall AOV £487.85, retention 30.8–45.5% in full months (Dec 2011 partial: 22.2%), revenue per customer mean £1,894 / median £644.
 
+## Block 4: Dashboard → `dashboard.py`
+- 3 new dashboard views at month × country grain (`sales_by_month_country`, `retention_by_month_country`, `product_sales_by_month_country`), plus a `country` column on `customer_monthly`. All four share `invoice_month` and `country`, so the dashboard filters them with one `WHERE` clause using `?` parameters.
+- 3 new checks (13 in total): each dashboard view adds back up to its KPI view, month by month for revenue and retention, and per product. With no filters, the dashboard numbers equal the KPI views.
+- Retention tile = pooled Σ retained ÷ Σ base over full months (39.1% for the whole window). It shows "—" and a note when the base is under 30. The chart hides months with a base under 30, and shows a note instead of an empty chart when every month is hidden (e.g. Belgium).
+- Revenue per customer under a date filter is "within the selected months", not lifetime. The tile's caption says so.
+- Fixed: `retail.duckdb` had grown to 16 MB because `CREATE OR REPLACE` doesn't shrink the file. The pipeline now deletes the file before rebuilding, so it's 8 MB.
+- `data/processed/` is gitignored; `retail.duckdb` gets committed (decision 22).
+- Deploy check: Community Cloud supports Python 3.14, and every pin has a 3.14 Linux wheel (duckdb 2.0.1 is one `abi3` wheel for 3.12+). Use 3.14 to match local.
+- Tested headlessly with Streamlit `AppTest`: defaults, France, Belgium, Dec 2010 only, Dec 2011 only, Sep–Nov 2011. No exceptions, and the notes appear where expected. Also checked visually in light and dark mode.
+- Colours: one blue (`#257de0`) for every series, grey (`#9c9c9c`) for the partial month. The grey bar and point are labelled "Partial" directly, plus a caption, instead of a legend.
+- Polish (layout only; no logic or numbers changed):
+  - Compact tile values (£9.74M, £164k).
+  - Chart titles are Streamlit text, which wraps; Plotly titles got clipped.
+  - Month labels read "Jan '11" at −45°.
+  - Units moved into the tick labels (£, %, `~s` → £150k).
+  - The country table's height fits its rows.
+  - The insight uses EIRE's country total (£263k).
+  - Checked at 1280px with all 6 headless scenarios: every value matches the earlier run.
+
 ## My own checks (done by hand in scratch.py, not by Claude)
 - Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
 - Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.

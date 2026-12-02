@@ -19,6 +19,11 @@ and what I verified, changed, or caught myself.
 - **Claude:** wrote the 6 views, metrics docs, and 4 new checks
 - **Me:** independently recomputed Feb 2011 retention in pandas (258/736 = 35.05%); matched the view exactly
 
+## Block 4: Dashboard
+- **Claude:** built finer views, dashboard.py, ran AppTest scenarios, polished layout
+- **Me:** asked up front which KPIs respond to which filter (no silent global numbers); flagged the Python 3.14 deploy risk before building; tested the dashboard in the browser (France and date-range filters) and found truncated tiles, cut-off chart labels, blank table rows, and a wrong figure in the insight (£250k vs table's £263k)
+- Claude flagged that £13k of EIRE's £263k has no CustomerID; I worded the insight "almost all from just 3 customers" so it matches both the country table and the per-customer tile
+
 ## Docs
-- **Claude:** drafted decisions.md
-- **Me:** caught 3 wrong numbers (wrong month, rows% vs revenue%, rule-order count) by checking against pipeline output; fixed using logged counts
+- **Claude:** created the empty decisions.md template; flagged 3 numbers that didn't match pipeline output (wrong month, rows% vs revenue%, rule-order count)
+- **Me:** wrote the decisions.md entries; rewrote the 3 flagged ones using the pipeline's logged counts

@@ -1,5 +1,7 @@
 # Raw data (large, re-downloadable)
 data/raw/
+# Intermediate parquet: rebuilt by pipeline.py; retail.duckdb holds everything the app needs
+data/processed/
 
 # Python
 .venv/

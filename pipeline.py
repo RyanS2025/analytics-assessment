@@ -224,11 +224,35 @@ WAREHOUSE_CHECKS = {
                       FROM customer_monthly WHERE is_active GROUP BY customer_id) a
              ON a.customer_id = c.customer_id
            WHERE c.first_purchase_month IS DISTINCT FROM a.first_active""",
+    # Dashboard views (month x country) must add back up to the official KPI views.
+    "sales_by_month_country doesn't match kpi_monthly_revenue / kpi_monthly_aov":
+        """SELECT count(*) FROM kpi_monthly_revenue k
+           JOIN kpi_monthly_aov a ON a.invoice_month = k.invoice_month
+           LEFT JOIN (SELECT invoice_month, sum(net_revenue) AS net, sum(orders) AS orders
+                      FROM sales_by_month_country GROUP BY invoice_month) s
+             ON s.invoice_month = k.invoice_month
+           WHERE s.invoice_month IS NULL OR abs(s.net - k.net_revenue) > 1 OR s.orders <> a.orders""",
+    "retention_by_month_country doesn't match kpi_monthly_retention":
+        """SELECT count(*) FROM kpi_monthly_retention k
+           LEFT JOIN (SELECT invoice_month, sum(customers_prev_month) AS prev,
+                             sum(customers_retained) AS kept
+                      FROM retention_by_month_country GROUP BY invoice_month) r
+             ON r.invoice_month = k.invoice_month
+           WHERE r.invoice_month IS NULL OR r.prev <> k.customers_prev_month
+              OR r.kept <> k.customers_retained""",
+    "product_sales_by_month_country doesn't match kpi_top_products":
+        """SELECT count(*) FROM kpi_top_products k
+           LEFT JOIN (SELECT stock_code, sum(net_revenue) AS net, sum(orders) AS orders
+                      FROM product_sales_by_month_country GROUP BY stock_code) g
+             ON g.stock_code = k.stock_code
+           WHERE g.stock_code IS NULL OR abs(g.net - k.net_revenue) > 1 OR g.orders <> k.orders""",
 }
 
 
 def build_warehouse(parquet_path, db_path):
     """Rebuild the warehouse tables and KPI views from the clean parquet, then run checks."""
+    # Start from a fresh file: CREATE OR REPLACE doesn't shrink it, so it grew on every run.
+    db_path.unlink(missing_ok=True)
     with duckdb.connect(str(db_path)) as con:
         # Temp staging table: lives only for this connection, not saved in the file.
         con.execute(f"CREATE TEMP TABLE stg AS SELECT * FROM read_parquet('{parquet_path}')")

@@ -11,15 +11,17 @@
 
 
 -- Helper: one row per known customer per month with any activity.
--- The single place the "active" rule is defined.
+-- The single place the "active" rule is defined. The inner join to dim_customer
+-- drops rows with no customer_id and adds the customer's main country (for filters).
 CREATE OR REPLACE VIEW customer_monthly AS
-SELECT customer_id,
-       invoice_month,
-       round(sum(line_revenue), 2) AS net_revenue,
-       round(sum(line_revenue), 2) > 0 AS is_active
-FROM fact_sales
-WHERE customer_id IS NOT NULL
-GROUP BY customer_id, invoice_month;
+SELECT f.customer_id,
+       c.country,
+       f.invoice_month,
+       round(sum(f.line_revenue), 2) AS net_revenue,
+       round(sum(f.line_revenue), 2) > 0 AS is_active
+FROM fact_sales f
+JOIN dim_customer c ON c.customer_id = f.customer_id
+GROUP BY f.customer_id, c.country, f.invoice_month;
 
 
 -- KPI 1: monthly net revenue (all rows, including no-customer and non-product lines).
@@ -111,3 +113,63 @@ FROM fact_sales f
 JOIN dim_product p ON p.stock_code = f.stock_code
 WHERE f.is_product
 GROUP BY f.stock_code, p.description;
+
+
+-- ---------------------------------------------------------------------------
+-- Dashboard views: the same logic as the KPI views, at month x country grain so
+-- the dashboard can filter. pipeline.py checks each one adds back up to its KPI view.
+-- Ratios keep their numerator and denominator; the dashboard divides AFTER summing
+-- (averaging rates would weight a 9-customer month the same as a 38-customer one).
+-- ---------------------------------------------------------------------------
+
+-- Revenue and orders by month and SALE country. Feeds revenue, AOV, country table.
+-- No invoice spans two months or two countries, so orders add up across rows.
+CREATE OR REPLACE VIEW sales_by_month_country AS
+SELECT invoice_month,
+       country,
+       round(coalesce(sum(line_revenue) FILTER (WHERE NOT is_cancellation), 0), 2) AS gross_sales,
+       round(coalesce(sum(line_revenue) FILTER (WHERE is_cancellation), 0), 2) AS cancellations,
+       round(sum(line_revenue), 2) AS net_revenue,
+       count(DISTINCT invoice_no) FILTER (WHERE NOT is_cancellation) AS orders,
+       invoice_month = (SELECT max(invoice_month) FROM fact_sales) AS is_partial_month
+FROM fact_sales
+GROUP BY invoice_month, country;
+
+
+-- Retention counts by month M and the CUSTOMER's main country (a customer must
+-- belong to one group to be "retained" in it). Same join as kpi_monthly_retention.
+CREATE OR REPLACE VIEW retention_by_month_country AS
+WITH active AS (
+    SELECT customer_id, country, invoice_month
+    FROM customer_monthly
+    WHERE is_active
+),
+last_month AS (
+    SELECT max(invoice_month) AS month FROM fact_sales
+)
+SELECT CAST(prev.invoice_month + INTERVAL 1 MONTH AS DATE) AS invoice_month,
+       prev.country,
+       count(*) AS customers_prev_month,
+       count(cur.customer_id) AS customers_retained,
+       CAST(prev.invoice_month + INTERVAL 1 MONTH AS DATE) = (SELECT month FROM last_month) AS is_partial_month
+FROM active prev
+LEFT JOIN active cur
+       ON cur.customer_id = prev.customer_id
+      AND cur.invoice_month = prev.invoice_month + INTERVAL 1 MONTH
+WHERE prev.invoice_month < (SELECT month FROM last_month)
+GROUP BY prev.invoice_month, prev.country;
+
+
+-- Product revenue by month and SALE country (product lines only). Feeds top products.
+CREATE OR REPLACE VIEW product_sales_by_month_country AS
+SELECT f.stock_code,
+       p.description,
+       f.invoice_month,
+       f.country,
+       round(sum(f.line_revenue), 2) AS net_revenue,
+       CAST(sum(f.quantity) AS BIGINT) AS net_quantity,
+       count(DISTINCT f.invoice_no) FILTER (WHERE NOT f.is_cancellation) AS orders
+FROM fact_sales f
+JOIN dim_product p ON p.stock_code = f.stock_code
+WHERE f.is_product
+GROUP BY f.stock_code, p.description, f.invoice_month, f.country;

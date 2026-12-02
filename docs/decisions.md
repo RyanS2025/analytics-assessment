@@ -108,6 +108,29 @@
 - **Choice:** keep, is_partial_month = true, greyed on dashboard
 - **Why:** nothing dropped silently. Flag = last month in the data, not "ends before month-end", since Dec 2010 ends Dec 23 (Christmas shutdown) but is complete.
 
+## 19. Dashboard filtering
+- **Decision:** how to make KPIs respond to date and country filters
+- **Options considered:** filter the KPI views / add finer views (month × country) that add up to the KPI views
+- **Choice:** finer views + checks that they sum back to the official KPI views
+- **Why:** KPI views have no country column. Ratios (retention, AOV) are re-aggregated as Σ numerator ÷ Σ denominator, not by averaging rates, which would weight a 9-customer month the same as a 38-customer one.
+
+## 20. Small retention samples
+- **Decision:** what to show when a filter leaves few customers
+- **Options considered:** always show the rate / hide below a threshold
+- **Choice:** show "—" with a note when the base is under 30
+- **Why:** 27 of 37 countries have fewer than 30 customer-months at risk all year. A rate from 9 customers is noise.
+
+## 21. Two meanings of "country"
+- **Decision:** which country to filter by
+- **Choice:** revenue uses the sale's country; retention and revenue per customer use the customer's main country
+- **Why:** a customer has to belong to one group to be "retained" in it. Difference is 175 rows, £5.3k.
+
+## 22. Deploy
+- **Decision:** how the hosted dashboard gets its data
+- **Options considered:** commit retail.duckdb / rebuild on startup / commit parquet
+- **Choice:** commit retail.duckdb (8 MB)
+- **Why:** instant start, no dependency on the UCI site, shows exactly the numbers that passed the checks. Risk: goes stale if SQL changes without rerunning the pipeline, so the README says to rerun before committing.
+
 ## Known caveats (not fixed)
 - Dec 2011 is partial: revenue £433k from 9 days, retention 22%.
 - Some cancellations may be for orders before Dec 2010, so early months' net revenue may be slightly low.

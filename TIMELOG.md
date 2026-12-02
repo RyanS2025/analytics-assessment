@@ -11,3 +11,5 @@ Timebox: 3–4 hours.
 | 2026-12-01 22:46 | Block 2 done: DuckDB fact + 2 dims, 6 checks pass |
 | 2026-12-01 22:46 | Block 3: draft KPIs + plan |
 | 2026-12-01 22:54 | Block 3 done: 5 KPI views + docs, 10 checks pass |
+| 2026-12-01 22:57 | Block 4: profile country grain + plan + deploy check |
+| 2026-12-01 23:07 | Block 4 done: dashboard.py, 13 checks pass, tested headless + visually |
