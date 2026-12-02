@@ -19,3 +19,5 @@ Timebox: 3–4 hours.
 | 2026-12-01 23:28 | Block 6: README + number audit + review questions |
 | 2026-12-01 23:35 | Block 6: audit fixes, new caveats, ValueError checks, pytest stretch |
 | 2026-12-01 23:39 | Block 6 done: 4 unit tests pass, audit has 0 real mismatches |
+| 2026-12-01 23:42 | Block 7: final requirements check (KPI refresh/latency, planned column, dashboard.pdf) |
+| 2026-12-01 23:45 | Block 7 done: all assessment deliverables in place |

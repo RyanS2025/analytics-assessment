@@ -87,6 +87,13 @@ Running log of decisions and assumptions, one section per block.
 - Mutation check: removing the rounding, or letting retention match any later month, makes the matching test fail.
 - pytest lives in `requirements-dev.txt`, so the deployed app's `requirements.txt` stays unchanged.
 
+## Block 7: Final requirements check
+- `metrics_documentation.md`: added "Refresh frequency / latency" as a shared rule, plus one line for each of the 5 KPIs.
+  - Now: on demand (static data). In production: a daily overnight batch, so KPIs are at most about 1 day old.
+  - KPI-specific notes: the current month is partial until it closes; closed months don't move, because cancellations count in the month they happen; retention for month M is only final once M closes; revenue per customer is a running total.
+- README time table now has Planned vs Actual. The original plan was explore 30 + pipeline 60 (blocks 1–2), metrics 45, dashboard 45, README 30, for 210 minutes. Deploy and setup weren't in the plan.
+- `dashboard.pdf`: 2 pages of screenshots from the live app (unfiltered, and filtered to Germany), as a backup in case the app is asleep. Mentioned in `dashboard_link.txt` and the README repo map.
+
 ## My own checks (done by hand in scratch.py, not by Claude)
 - Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
 - Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.

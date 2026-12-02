@@ -103,6 +103,7 @@ Full definitions, edge cases, and sanity values are in [metrics_documentation.md
 | `metrics_definitions.sql` | All views (KPI and dashboard) |
 | `metrics_documentation.md` | KPI definitions, shared rules, caveats, sanity values |
 | `dashboard.py` | Streamlit app (reads views only) |
+| `dashboard.pdf` | Backup screenshots of the live dashboard (unfiltered, and filtered to Germany) |
 | `dashboard_link.txt` | Live URL |
 | `retail.duckdb` | Built warehouse, committed so the deployed app needs no raw data |
 | `requirements.txt` | Pinned dependencies (what the deployed app installs) |
@@ -153,20 +154,22 @@ The deployed app reads the committed `retail.duckdb`, and Streamlit Cloud redepl
 
 ## Time spent
 
-About **62 minutes of wall-clock time** from start to deploy (22:22–23:24) (77 in total), working with Claude Code. That time includes my own hand verification, done alongside each block: independent counts in `scratch.py`, Feb 2011 retention recomputed in pandas, and filter checks in the browser. What Claude did and what I did are split out in [docs/ai_usage.md](docs/ai_usage.md); timestamps are in [TIMELOG.md](TIMELOG.md).
+About **62 minutes of wall-clock time** from start to deploy (22:22–23:24) (83 in total, against a 210-minute plan), working with Claude Code. That time includes my own hand verification, done alongside each block: independent counts in `scratch.py`, Feb 2011 retention recomputed in pandas, and filter checks in the browser. What Claude did and what I did are split out in [docs/ai_usage.md](docs/ai_usage.md); timestamps are in [TIMELOG.md](TIMELOG.md).
 
-| Block | Minutes |
-|---|---|
-| 0. Repo skeleton + environment | 4 |
-| 1. Profile raw data + cleaning pipeline | 11 |
-| 2. DuckDB warehouse (fact + 2 dims) | 7 |
-| 3. KPI views + metrics documentation | 8 |
-| 4. Dashboard (10) + layout polish (8) | 18 |
-| 5. Deploy + verify live app | 6 |
-| Doc fixes and commits between blocks | 8 |
-| **Total to deploy** | **62** |
-| 6. README + review + stretch tests | 11 |
-| **Total** | **77** (22:22–23:39; includes 4 min of commit + planning between blocks 5 and 6) |
+| Block | Planned | Actual |
+|---|---|---|
+| 0. Repo skeleton + environment | — | 4 |
+| 1. Profile raw data + cleaning pipeline | 90 (explore 30 + pipeline 60; covers blocks 1–2) | 11 |
+| 2. DuckDB warehouse (fact + 2 dims) | (in block 1's 90) | 7 |
+| 3. KPI views + metrics documentation | 45 | 8 |
+| 4. Dashboard (10) + layout polish (8) | 45 | 18 |
+| 5. Deploy + verify live app | — (not in the plan) | 6 |
+| Doc fixes and commits between blocks | — | 8 |
+| **Total to deploy** | **180** | **62** |
+| 6. README + review + stretch tests | 30 | 11 |
+| 7. Final requirements check (refresh docs, planned column, dashboard.pdf) | — | 3 |
+| Commits + planning between blocks 5–7 | — | 7 |
+| **Total** | **210** | **83** (22:22–23:45) |
 
 ## Done vs. deferred
 

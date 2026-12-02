@@ -1,1 +1,7 @@
 https://ryan-retail-kpis.streamlit.app/
+
+Backup: dashboard.pdf (in the repo root) has screenshots of the live dashboard,
+captured 2026-12-01, in case the app is asleep or unavailable:
+  page 1: unfiltered (all months, all countries)
+  page 2: filtered to Germany (shows retention hiding months with < 30 customers)
+Note: if the app has been idle, the first load can take about 40 s while it wakes up.
