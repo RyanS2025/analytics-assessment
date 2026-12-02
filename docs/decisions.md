@@ -40,7 +40,7 @@
 - **Decision:** how to tell real products from fees/postage
 - **Options considered:** hardcoded list / pattern rule
 - **Choice:** pattern: 5 digits + optional letters, or DCGS = product; everything else non-product
-- **Why:** unknown codes default to non-product, safer for Top Products. Verified the list myself (POST, DOT, M, C2, D, S, BANK CHARGES, AMAZONFEE, CRUK, PADS, B, gift vouchers). DCGS are real items. Non-product rows stay in revenue, just not in Top Products. They net to −£34,249 (fees and discounts outweigh postage).
+- **Why:** unknown codes default to non-product, safer for Top Products. Verified the list myself (POST, DOT, M, C2, D, S, BANK CHARGES, AMAZONFEE, CRUK, PADS, gift vouchers). DCGS are real items. Non-product rows stay in revenue, just not in Top Products. They net to −£34,249 (fees and discounts outweigh postage).
 
 ## 8. StockCode case
 - **Decision:** codes that differ only by case (85123A vs 85123a)
@@ -57,11 +57,11 @@
 ## 10. Reconciliation
 - **Decision:** how to prove no data goes missing
 - **Options considered:** row count check / row + revenue check
-- **Choice:** assert raw − dropped = final for both rows and £; KPI views must add back up to fact_sales
+- **Choice:** raw − dropped = final for both rows and £, or the pipeline stops with a ValueError (not `assert`, which `python -O` silently skips); KPI views must add back up to fact_sales
 - **Why:** row counts can match while the money doesn't. Result: 541,909 − 7,781 = 534,128 rows; £9,747,747.93 − £10,678.92 = £9,737,069.01.
 
 ## 11. Product description
-- **Decision:** 220 codes have more than one description
+- **Decision:** 215 codes have more than one description (after merging case variants)
 - **Options considered:** first seen / most frequent
 - **Choice:** most frequent, ties broken alphabetically
 - **Why:** variants are typos or junk ("?", "wrongly marked carton"). Tie-break makes every run give the same result.
@@ -77,6 +77,7 @@
 - **Options considered:** any invoice / net revenue > 0
 - **Choice:** net revenue > 0
 - **Why:** customer 12346 ordered and cancelled everything the same day. Shouldn't count as active or retained. Affects 699 of 13,674 customer-months (5.1%). Net revenue is rounded to 2 decimals before the > 0 test, because float leftovers like 1.4e-13 would otherwise count as "active."
+- **Known edge:** a customer who makes a new purchase but returns more (often from an older order) in the same month nets ≤ 0, so counts as inactive. This happens in 79 customer-months (78 customers).
 
 ## 14. First purchase month
 - **Decision:** what counts as a customer's first month
@@ -134,6 +135,8 @@
 ## Known caveats (not fixed)
 - Dec 2011 is partial: revenue £433k from 9 days, retention 22%.
 - Some cancellations may be for orders before Dec 2010, so early months' net revenue may be slightly low.
+- Cancellations land in the month they happen, not the month of the original sale, because nothing links a "C" invoice back to its original invoice. So monthly net revenue shifts some money between months.
+- The share of revenue with no CustomerID varies by month (8.7% in Sep 2011 to 26% in Dec 2010), so the customer KPIs (retention, revenue per customer) cover a different slice of revenue each month.
 - 19 products have negative net revenue, likely from returns of items bought before Dec 2010.
 - Duplicate rule is an assumption.
 - "Revenue per customer" is observed revenue, not true CLV: no margin, no churn model, late joiners had less time.

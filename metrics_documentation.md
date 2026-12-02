@@ -34,6 +34,7 @@ Data cleaning rules (duplicates, "A" invoices, price ≤ 0, StockCode case) are 
 - **Caveats:**
   - Some cancellations may be for orders placed before Dec 2010. Their original sale isn't in the data, so the earliest months could be slightly understated.
   - Jan 2011 and Dec 2011 have large cancellations (−£131k and −£205k), mostly from the two cancelled bulk orders.
+  - Cancellations count in the month they happen, not the month of the original sale, because nothing links a "C" invoice back to its original invoice. So some money shifts between months.
 
 ## KPI 2: Monthly customer retention
 - **View:** `kpi_monthly_retention`, one row per month M, from Jan 2011
@@ -47,6 +48,8 @@ Data cleaning rules (duplicates, "A" invoices, price ≤ 0, StockCode case) are 
 - **Caveats:**
   - This is strict month-over-month retention. Many customers are wholesalers who order every few months, so a customer ordering every 2 months shows as "not retained" every other month. A cohort view (still buying N months after first purchase) would show stickier behaviour; it's a possible next step.
   - The Dec 2010 base includes long-standing customers whose history before the data starts is unknown.
+  - The share of revenue with no CustomerID varies by month (8.7% in Sep 2011 to 26% in Dec 2010), so retention covers a different slice of the business each month.
+  - A customer who buys something new but returns more in the same month nets ≤ 0 and counts as inactive (79 customer-months, 78 customers). See decision #13.
 
 ## KPI 3: Average order value (AOV)
 - **View:** `kpi_monthly_aov`, one row per month
@@ -71,7 +74,7 @@ Data cleaning rules (duplicates, "A" invoices, price ≤ 0, StockCode case) are 
   - There's no churn or forecast model.
   - It's right-censored: someone who joined in Nov 2011 has had 1 month to spend, against 13 for a Dec 2010 customer.
   - Always show the median next to the mean, because a few large wholesale accounts pull the mean up.
-- **Caveat:** 15% of revenue has no CustomerID and isn't in this view.
+- **Caveat:** 15% of revenue has no CustomerID and isn't in this view. That share varies by month (8.7%–26%), so per-customer figures for different periods cover different slices of revenue.
 
 ## KPI 5: Top products by net revenue
 - **View:** `kpi_top_products`, one row per product, all products ranked

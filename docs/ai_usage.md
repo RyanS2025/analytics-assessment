@@ -6,7 +6,7 @@ and what I verified, changed, or caught myself.
 ## Block 1: Explore + cleaning pipeline
 - **Claude:** profiled the data, proposed cleaning rules, drafted pipeline.py
 - **Me:**
-  - Verified counts independently with scratch.py; found an off-by-2 in price <= 0, caused by the "A" rows being dropped first
+  - Verified counts independently with scratch.py; found that price <= 0 is 2,517 in the raw data vs 2,510 in the pipeline, and traced 2 of the 7 to "A" invoices (Claude traced the other 5 to duplicates dropped first)
   - Hit the Description mixed-type error myself and told Claude to read it as string
   - Added to Claude's plan: revenue reconciliation (not just rows), CustomerID as nullable int, InvoiceDate as datetime
   - Looked at extreme quantities and found the cancelled bulk orders; defined active customer as net revenue > 0

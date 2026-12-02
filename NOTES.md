@@ -72,6 +72,21 @@ Running log of decisions and assumptions, one section per block.
 - The first load after the app has been idle took about 40s (Community Cloud wakes a sleeping app). The browser console errors are platform noise (analytics and an anonymous user-details 404), not app errors.
 - Community Cloud redeploys on every push to `main`. If an SQL change is pushed without a rebuilt `retail.duckdb`, the live app goes stale, so the README's refresh steps matter.
 
+## Block 6: README, review, unit tests
+- README written for reviewers. Ryan's "Approach" and "Priorities" sections are kept word for word, for him to finish.
+- Number audit: recomputed 82 data claims in README.md, docs/, and metrics_documentation.md from the raw file and `retail.duckdb`. Found 2 real mismatches, both now fixed:
+  - 220 → 215 codes with several descriptions: 220 was counted before the uppercase rule merged case variants.
+  - The ai_usage "off-by-2" line: the gap is 7 (2 "A" rows + 5 duplicates).
+  - Also dropped "B" from decision #7's list: it only appears on the dropped "A" invoices.
+- Three new known caveats from the mock-interview review (documented only, no code changes):
+  - Cancellations land in the month they happen, with no link back to the original invoice.
+  - Missing-CustomerID share varies 8.7%–26% of revenue by month.
+  - A purchase plus a bigger return in the same month counts as inactive: 79 customer-months, 78 customers (added to decision #13).
+- `reconcile()` and the 13 warehouse checks now raise `ValueError` instead of `assert`, which `python -O` would skip. Confirmed by running `python -O pipeline.py`: all 13 checks ran and passed.
+- 4 pytest unit tests (`tests/test_pipeline.py`) run the real `clean()` → `build_warehouse()` → views on tiny made-up data with known answers: consecutive-month retention, fully cancelled month not active (including the 5.6e-17 float trap), and reconciliation catching a dropped row and changed money.
+- Mutation check: removing the rounding, or letting retention match any later month, makes the matching test fail.
+- pytest lives in `requirements-dev.txt`, so the deployed app's `requirements.txt` stays unchanged.
+
 ## My own checks (done by hand in scratch.py, not by Claude)
 - Raw counts: 541,909 rows; 135,080 missing CustomerID (24.9%); 9,288 cancellation lines; 5,268 duplicates; 2,517 price <= 0.
 - Price <= 0 check: raw 2,517 vs pipeline 2,510, because 2 "A" rows and 5 duplicates are removed in earlier steps. Counts reconcile.

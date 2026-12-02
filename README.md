@@ -5,14 +5,20 @@ A small, reproducible analytics stack on the UCI Online Retail dataset (a UK onl
 **Live dashboard:** https://ryan-retail-kpis.streamlit.app/ (if the app has been idle, the first load can take about 40 s while it wakes up).
 
 ## Approach
-I had 3–4 hours, so I picked the smallest useful slice: [what].
-I spent the most time on [data cleaning / correctness] because [why].
+
+The backlog was meant to be bigger than 3–4 hours, so I aimed for the smallest slice I could actually trust: clean data, the 5 KPIs, a dashboard you can filter, and docs that explain every one of my decisions.
+
+I spent most of my time on data correctness over features. Every KPI sits on top of the cleaning rules, so one wrong rule would make every number wrong. Looking at raw rows paid off: the 2 biggest orders in the dataset (£245k combined) were cancelled within about 15 minutes. That's why everything uses net revenue, and why an "active" customer means net revenue > 0 that month.
+
+I used Claude Code to write most of the code, given the time constraint. My job was making the calls and checking the output. I verified the raw counts myself in `scratch.py`, recomputed Feb 2011 retention by hand (258 ÷ 736 = 35.05%, which matched the view), and tested the dashboard filters in the browser. The split is in [docs/ai_usage.md](docs/ai_usage.md).
 
 ## Priorities (in order)
-1. Clean, reconciled data, because every metric depends on it
-2. The 5 KPIs as SQL views
-3. Dashboard with the required filters
-4. Docs
+
+1. Clean, reconciled data (rows and £), because every metric depends on it
+2. The 5 KPIs as SQL views, so the definitions live in one place
+3. Dashboard with the required filters, with no number shown if it would be misleading
+4. Docs: decisions, data quality, AI usage
+5. Deploy, so reviewers can click a link instead of setting anything up
 
 ## Quick start
 
@@ -31,6 +37,10 @@ streamlit run dashboard.py
 # 2. Run the pipeline (~13 s). It prints every cleaning rule's row and £ counts,
 #    and fails if any of the 13 warehouse checks fail.
 python pipeline.py
+
+# Unit tests (tiny made-up data; doesn't need the raw file)
+pip install -r requirements-dev.txt
+pytest
 ```
 
 ## Architecture
@@ -43,7 +53,7 @@ pipeline.py  ── pandas: clean()
    drop   exact duplicates · "A" invoices · UnitPrice <= 0
    flag   is_cancellation · is_product
    fix    column types · StockCode case
-   every rule prints the rows and £ it touches; reconcile() asserts rows AND £ add up
+   every rule prints the rows and £ it touches; reconcile() fails the run unless rows AND £ add up
         │
         ▼
 data/processed/sales_clean.parquet     534,128 rows (not committed)
@@ -95,7 +105,10 @@ Full definitions, edge cases, and sanity values are in [metrics_documentation.md
 | `dashboard.py` | Streamlit app (reads views only) |
 | `dashboard_link.txt` | Live URL |
 | `retail.duckdb` | Built warehouse, committed so the deployed app needs no raw data |
-| `requirements.txt` | Pinned dependencies |
+| `requirements.txt` | Pinned dependencies (what the deployed app installs) |
+| `requirements-dev.txt` | Adds pytest on top of `requirements.txt`, for local testing |
+| `pytest.ini` | Lets the tests import `pipeline.py` from the repo root |
+| `tests/test_pipeline.py` | 4 unit tests on a tiny made-up dataset with known answers |
 | `docs/decisions.md` | 22 decisions, each with options, the choice, and why |
 | `docs/data_quality.md` | Every cleaning rule, with rows and £ affected |
 | `docs/ai_usage.md` | What Claude did vs. what I did, changed, or verified |
@@ -118,12 +131,12 @@ Full list with the options I considered: [docs/decisions.md](docs/decisions.md).
 
 ## Data quality and checks
 
-Every cleaning rule logs the rows and £ it affects ([docs/data_quality.md](docs/data_quality.md)). The pipeline fails unless both reconcile:
+Every cleaning rule logs the rows and £ it affects ([docs/data_quality.md](docs/data_quality.md)). The pipeline stops with a `ValueError` unless both reconcile:
 
 - **Rows:** 541,909 raw − 7,781 dropped = 534,128 clean
 - **Revenue:** £9,747,747.93 raw − £10,678.92 dropped = £9,737,069.01 net
 
-After the build, 13 SQL checks must each return 0:
+After the build, 13 SQL checks must each return 0, or the build stops with a `ValueError`. All checks raise errors rather than using `assert`, because `python -O` silently skips asserts:
 - **Warehouse (6):** `fact_sales` matches the parquet on rows and £; keys are unique in both dimension tables; no fact row is missing from either dimension.
 - **KPI views (4):** three revenue views add back up to `fact_sales` (within £1 of rounding); `first_purchase_month` agrees with the "active" rule in `customer_monthly`.
 - **Dashboard views (3):** each month × country view adds back up to its KPI view, so the unfiltered dashboard equals the KPI views.
@@ -140,7 +153,7 @@ The deployed app reads the committed `retail.duckdb`, and Streamlit Cloud redepl
 
 ## Time spent
 
-About **62 minutes of wall-clock time** from start to deploy (22:22–23:24), working with Claude Code. That time includes my own hand verification, done alongside each block: independent counts in `scratch.py`, Feb 2011 retention recomputed in pandas, and filter checks in the browser. What Claude did and what I did are split out in [docs/ai_usage.md](docs/ai_usage.md); timestamps are in [TIMELOG.md](TIMELOG.md).
+About **62 minutes of wall-clock time** from start to deploy (22:22–23:24) (77 in total), working with Claude Code. That time includes my own hand verification, done alongside each block: independent counts in `scratch.py`, Feb 2011 retention recomputed in pandas, and filter checks in the browser. What Claude did and what I did are split out in [docs/ai_usage.md](docs/ai_usage.md); timestamps are in [TIMELOG.md](TIMELOG.md).
 
 | Block | Minutes |
 |---|---|
@@ -152,7 +165,8 @@ About **62 minutes of wall-clock time** from start to deploy (22:22–23:24), wo
 | 5. Deploy + verify live app | 6 |
 | Doc fixes and commits between blocks | 8 |
 | **Total to deploy** | **62** |
-| 6. README + review + stretch tests | in progress |
+| 6. README + review + stretch tests | 11 |
+| **Total** | **77** (22:22–23:39; includes 4 min of commit + planning between blocks 5 and 6) |
 
 ## Done vs. deferred
 
@@ -161,7 +175,7 @@ About **62 minutes of wall-clock time** from start to deploy (22:22–23:24), wo
 | Deferred | Why |
 |---|---|
 | **dbt** | At this size, plain views plus Python checks do the job, and setting up dbt would take a large share of a 3–4 h timebox. The move is straightforward: each view becomes a model, and each check becomes a dbt test (`unique`, `not_null`, `relationships`, plus the reconciliation checks as singular tests). |
-| **Tests** | The 13 data checks run on every build, but there are no unit tests for individual cleaning rules or metric logic. |
+| **Tests (partly done)** | The 13 data checks run on every build and prove the tables and views agree with each other. On top of that, 4 pytest unit tests (`tests/test_pipeline.py`) run the real pipeline on a tiny made-up dataset with hand-checkable answers: (1) retention needs consecutive calendar months, so a customer who skips a month is not retained; (2) a fully cancelled month is not "active", even when floating point leaves 5.6e-17 instead of 0; (3) reconciliation catches a silently dropped row; (4) it also catches changed money when the row count still matches. Breaking the SQL on purpose (removing the rounding, or letting retention match any later month) makes the matching test fail. Run them with `pip install -r requirements-dev.txt && pytest`. **Still deferred:** tests for every cleaning rule and view, and running them in CI. |
 | **Scheduling / orchestration** | The dataset is static and historical, so nothing new arrives to schedule. Refreshes are manual (see above). |
 | **True CLV** | The data has no costs or margins, covers only 13 months, and recent customers have had little time to spend (right-censoring). Real CLV needs margin data and a predictive model (e.g. BG/NBD + Gamma-Gamma), so the dashboard shows *observed* revenue per customer and labels it a proxy. |
 | **90-day repeat rate** | Customers whose first purchase came after about 10 Sep 2011 have fewer than 90 days of follow-up, so the metric needs a cohort cutoff. It's next on the list, because it measures wholesale loyalty better than month-to-month retention. |
@@ -177,7 +191,9 @@ About **62 minutes of wall-clock time** from start to deploy (22:22–23:24), wo
 ## Known caveats
 
 - **Dec 2011 is partial** (data ends 9 Dec). It's kept, flagged with `is_partial_month`, greyed on the dashboard, and left out of the retention tile.
-- **Pre-window cancellations:** some cancellations may be for orders placed before Dec 2010, so the earliest months' net revenue may be slightly understated.
+- **Cancellation timing:** a cancellation reduces revenue in the month it happens, not the month of the original sale, because there's no link from a "C" invoice back to the order it cancels. Some cancellations may also be for orders placed before Dec 2010, so the earliest months' net revenue may be slightly understated.
+- **Missing CustomerIDs vary by month** (from about 8.7% to 26% of monthly revenue), so the customer KPIs (retention, revenue per customer) cover a changing share of revenue over time.
+- **Returns in the same month as a purchase:** a customer who buys £500 and returns £600 from an older order in the same month has negative net revenue, so they count as inactive that month even though they did buy ([#13](docs/decisions.md#13-active-customer)).
 - **Duplicates:** dropping exact duplicates (5,268 rows) is an assumption, not a proven fact.
 - **CLV proxy:** "Revenue per customer" is observed revenue, not CLV.
 - **Two meanings of "country":** revenue uses the country of each sale; retention and revenue per customer use the customer's main country ([#21](docs/decisions.md#21-two-meanings-of-country)).

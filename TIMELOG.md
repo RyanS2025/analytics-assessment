@@ -16,3 +16,6 @@ Timebox: 3–4 hours.
 | 2026-12-01 23:10 | Block 4 polish: key insight, tile/label/table layout fixes |
 | 2026-12-01 23:18 | Block 5: deploy to Streamlit Community Cloud |
 | 2026-12-01 23:24 | Block 5 done: live app verified, numbers match local |
+| 2026-12-01 23:28 | Block 6: README + number audit + review questions |
+| 2026-12-01 23:35 | Block 6: audit fixes, new caveats, ValueError checks, pytest stretch |
+| 2026-12-01 23:39 | Block 6 done: 4 unit tests pass, audit has 0 real mismatches |

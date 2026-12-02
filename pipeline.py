@@ -122,8 +122,13 @@ def reconcile(raw, clean_df, log):
     raw_revenue = revenue(raw)
     clean_revenue = clean_df["line_revenue"].sum()
 
-    assert len(raw) - dropped_rows == len(clean_df), "row counts don't reconcile"
-    assert round(raw_revenue - dropped_revenue, 2) == round(clean_revenue, 2), "revenue doesn't reconcile"
+    # raise, not assert: `python -O` silently skips asserts, and this check must always run.
+    if len(raw) - dropped_rows != len(clean_df):
+        raise ValueError(f"row counts don't reconcile: {len(raw):,} raw - {dropped_rows:,} dropped "
+                         f"!= {len(clean_df):,} clean")
+    if round(raw_revenue - dropped_revenue, 2) != round(clean_revenue, 2):
+        raise ValueError(f"revenue doesn't reconcile: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} "
+                         f"dropped != {clean_revenue:,.2f} clean")
 
     print(f"[ok] rows: {len(raw):,} raw - {dropped_rows:,} dropped = {len(clean_df):,}")
     print(f"[ok] revenue: {raw_revenue:,.2f} raw - {dropped_revenue:,.2f} dropped = {clean_revenue:,.2f}")
@@ -270,7 +275,8 @@ def build_warehouse(parquet_path, db_path):
 
         for problem, sql in WAREHOUSE_CHECKS.items():
             result = con.execute(sql).fetchone()[0]
-            assert result == 0, f"{problem}: {result}"
+            if result != 0:  # raise, not assert, so `python -O` can't skip it
+                raise ValueError(f"warehouse check failed: {problem}: {result}")
         print(f"[ok] {len(WAREHOUSE_CHECKS)} warehouse checks passed")
 
 
