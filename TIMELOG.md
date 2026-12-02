@@ -13,3 +13,6 @@ Timebox: 3–4 hours.
 | 2026-12-01 22:54 | Block 3 done: 5 KPI views + docs, 10 checks pass |
 | 2026-12-01 22:57 | Block 4: profile country grain + plan + deploy check |
 | 2026-12-01 23:07 | Block 4 done: dashboard.py, 13 checks pass, tested headless + visually |
+| 2026-12-01 23:10 | Block 4 polish: key insight, tile/label/table layout fixes |
+| 2026-12-01 23:18 | Block 5: deploy to Streamlit Community Cloud |
+| 2026-12-01 23:24 | Block 5 done: live app verified, numbers match local |
